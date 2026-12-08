@@ -512,7 +512,10 @@ function computePlan(){
     // Jedes Thema bekommt seinen festen Platz (in Reihenfolge der Themen); Abhaken, Verschieben und Liegenbleiben ändern die Plätze der anderen nicht.
     if(+p.sub.repeats===0 && p.reg.length){
       const pool = p.pending.filter(s=>!p.resv[s.key] && !carried.has(s.key)), n = p.reg.length;
-      if(pool.length){ p.slot = {}; pool.forEach((s,k)=>{ p.slot[s.key] = p.reg[Math.min(n-1, Math.floor((k+0.5)*n/pool.length))]; }); }
+      // Weniger Themen als Tage: ein Thema pro Tag nacheinander, am Ende bleiben Tage frei (wenn man fertig ist).
+      // Mehr Themen als Tage: gleichmäßig auf alle Tage verteilt.
+      // Zwei Themen pro Tag nacheinander; reicht das nicht bis zur Prüfung (mehr als zwei pro Tag nötig), gleichmäßig auf alle Tage verteilt.
+      if(pool.length){ p.slot = {}; p.base = Math.max(2, Math.ceil(pool.length/n)); pool.forEach((s,k)=>{ p.slot[s.key] = p.reg[pool.length<=2*n ? Math.floor(k/2) : Math.min(n-1, Math.floor((k+0.5)*n/pool.length))]; }); }
     }
   }
   for(const d of dayList){
@@ -549,7 +552,9 @@ function computePlan(){
       }
       if(i<0 || !natural.has(p)) continue;                  // Tag der großen Wiederholungen oder Fach nur mit verschobenem Thema: nur die festen Themen
       if(p.slot){                                           // nur Lernen: Themen kommen an ihrem festen Tag dran (am letzten Lerntag alles Übrige)
-        while(q[id].length && (last || p.slot[q[id][0].key] <= d)){ const s = q[id].shift(); (out[d] ||= []).push({...s,done:!!S.done[s.key]}); rest[id] -= s.w; }
+        // Pro Tag höchstens so viele Themen wie im Rhythmus vorgesehen; wer wegen „Fächer pro Tag“ aussetzt, holt in diesem Tempo auf (kein Berg an einem Tag)
+        const cap = Math.max(2, p.base||2); let placedN = 0;
+        while(q[id].length && (last || (p.slot[q[id][0].key] <= d && placedN < cap))){ const s = q[id].shift(); placedN++; (out[d] ||= []).push({...s,done:!!S.done[s.key]}); rest[id] -= s.w; }
         continue;
       }
       const w = j => 1 + p.k*(n>1 ? j/(n-1) : 0);          // Gewicht steigt Richtung Prüfung
