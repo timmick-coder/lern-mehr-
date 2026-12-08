@@ -252,6 +252,41 @@ main>h1,main>.muted,main>p.muted,main>div:first-child>.muted,main>div:first-chil
 /* iPad/iPhone als App vom Home-Bildschirm: die Seite läuft bis ganz nach oben unter die Statusleiste (kein weißer Rand), Inhalt rückt um den Sicherheitsabstand nach unten */
 main{padding-top:calc(20px + env(safe-area-inset-top,0px))}
 .flyer.top{top:calc(6px + env(safe-area-inset-top,0px))}
+/* Große Prüfungsübersicht (Kalender) */
+.ovtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:14px}
+.ovtile{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:16px;background:rgba(120,90,40,.08);border:1px solid rgba(74,52,32,.12)}
+.ovtile b{font-family:var(--head);font-weight:400;font-size:1.5rem;line-height:1.15}
+.ovtile b.good{color:var(--ok)}.ovtile b.bad{color:var(--danger)}
+.ovring-tile{flex-direction:row;align-items:center;gap:12px}
+.ovring-tile>div b,.ovring-tile>div span{display:block}
+.ovring{width:78px;height:78px;flex:none}
+.ovring .rbg{fill:none;stroke:var(--free);stroke-width:10}
+.ovring .rfg{fill:none;stroke:var(--accent);stroke-width:10;stroke-linecap:round;transition:stroke-dasharray .5s}
+.ovring text{font-family:var(--head);font-size:24px;fill:var(--text)}
+.tl{margin:0 40px 6px;padding:38px 0 40px}
+.tltrack{position:relative;height:8px;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--ok));border:1px solid rgba(74,52,32,.3)}
+.tlnow{position:absolute;left:0;top:50%;width:16px;height:16px;transform:translate(-50%,-50%);border-radius:50%;background:var(--card);border:3px solid var(--accent);font-size:0}
+.tlnow::after{content:'Heute';position:absolute;top:22px;left:50%;transform:translateX(-50%);font-size:.72rem;color:var(--muted)}
+.tlpin{position:absolute;top:50%;width:0}
+.tlpin i{position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:var(--c);border:2px solid var(--card);box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.tlpin span{position:absolute;left:0;transform:translateX(-50%);white-space:nowrap;text-align:center;font-weight:700;font-size:.85rem;display:flex;flex-direction:column;line-height:1.2}
+.tlpin span small{font-weight:400;color:var(--muted);font-size:.72rem}
+.tlpin.up span{bottom:14px}.tlpin.dn span{top:14px}
+.ovboard{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;align-items:start}
+.ovblock{padding:14px;border-radius:18px;border:1px solid rgba(74,52,32,.2);border-top:6px solid var(--c);background:color-mix(in srgb,var(--c) 6%,var(--card));box-shadow:0 2px 6px rgba(60,40,20,.1);min-width:0}
+.ovblock .ov{margin-top:2px}
+.ovblock .ov td:first-child{max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.ovgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.ovc{cursor:pointer;display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:18px;border:1px solid rgba(74,52,32,.2);border-top:6px solid var(--c);background:color-mix(in srgb,var(--c) 7%,var(--card));box-shadow:0 2px 6px rgba(60,40,20,.1)}
+.ovc:active{transform:scale(.99)}
+.ovname{font-family:var(--head);font-weight:400;font-size:1.35rem;line-height:1.2}
+.ovpct{display:flex;align-items:baseline;gap:8px}.ovpct b{font-family:var(--head);font-weight:400;font-size:2rem;line-height:1}
+.ovrounds{display:flex;flex-direction:column;gap:5px;margin-top:4px}
+.ovround{display:grid;grid-template-columns:82px 1fr 44px;gap:8px;align-items:center;font-size:.85rem}
+.ovround .bar{height:9px}.ovround span:last-child{text-align:right}
+.ovchip{font-size:.75rem;padding:2px 9px;border-radius:99px;background:var(--free);color:var(--text);white-space:nowrap}
+.ovchip.good{background:color-mix(in srgb,var(--ok) 28%,var(--card))}.ovchip.bad{background:color-mix(in srgb,var(--danger) 26%,var(--card))}
+.ovfoot{margin-top:4px;line-height:1.4}
 /* Dunkelmodus "Lampenlicht am Abend": warme braune Karten wie Holz und Pergament im Kerzenschein, Hintergrund bleibt gemalt, nur ins Dämmerlicht getaucht */
 @media (prefers-color-scheme: dark){
   :root{ --bg:#251F18; --card:#30281F; --text:#F8EDD6; --muted:#C4B294; --line:rgba(255,206,140,.24);
@@ -304,7 +339,7 @@ main{padding-top:calc(20px + env(safe-area-inset-top,0px))}
 <script>
 /* ---------- Zustand ---------- */
 const KEY = 'lernmehr-v1';
-const fresh = () => ({ subjects:[], topics:[], freeDays:[], done:{}, moves:{}, firstPlanned:{}, dayLimit:0, subjectsPerDay:2, unit:'tasks' });
+const fresh = () => ({ subjects:[], topics:[], freeDays:[], done:{}, moves:{}, firstPlanned:{}, extra:{}, dayLimit:0, subjectsPerDay:2, unit:'tasks' });
 /* Gespeicherte Daten laden: „unit“ bewusst nicht vorbelegen, damit alte Zeit-Daten umgerechnet werden */
 const withDefaults = d => { const b = fresh(); delete b.unit; return Object.assign(b, d); };
 /* Deutlich unterscheidbare Fachfarben (funktionieren in hell und dunkel) */
@@ -325,7 +360,7 @@ function getSubject(name){
 }
 /* Alte Daten (ein Prüfungsdatum für alles, Fach als Vorsatz im Themennamen) in Fächer umwandeln */
 function migrate(s){
-  s.subjects ||= []; s.topics ||= []; s.freeDays ||= []; s.done ||= {}; s.moves ||= {}; s.firstPlanned ||= {}; s.dayLimit = +s.dayLimit || 0;
+  s.subjects ||= []; s.topics ||= []; s.freeDays ||= []; s.done ||= {}; s.moves ||= {}; s.firstPlanned ||= {}; s.extra ||= {}; s.dayLimit = +s.dayLimit || 0;
   if(s.subjectsPerDay === undefined) s.subjectsPerDay = 2;
   const legacy = s.topics.some(t=>!t.subjectId);
   if(legacy){
@@ -460,8 +495,10 @@ function computePlan(){
     const id = p.sub.id; q[id] = []; pins[id] = {}; away[id] = {};
     for(const s of p.pending){
       const mv = S.moves[s.key], dd = S.done[s.key], fpd = fpAll[s.key];
-      if(dd && p.avail.includes(dd)) (pins[id][dd] ||= []).push(s);        // erledigt: bleibt an seinem Tag
-      else if(mv && p.avail.includes(mv.to)){
+      if(dd && p.avail.includes(dd)){                                      // erledigt: bleibt an seinem Tag
+        (pins[id][dd] ||= []).push(s);
+        if(mv) for(const f of mv.from) away[id][f] = (away[id][f]||0) + s.w;   // eine verschobene Aufgabe entlastet ihren alten Tag auch nach dem Abhaken
+      } else if(mv && p.avail.includes(mv.to)){
         (pins[id][mv.to] ||= []).push(s);
         for(const f of mv.from) away[id][f] = (away[id][f]||0) + s.w;   // am alten Tag nicht wieder auffüllen
       } else if(p.resv[s.key]) (pins[id][p.resv[s.key]] ||= []).push(s);   // große Wiederholung: fester Platz am Ende
@@ -495,8 +532,9 @@ function computePlan(){
         const isMoved = !!S.moves[s.key] && !S.done[s.key], isCarried = carried.has(s.key);
         (out[d] ||= []).push({...s,done:!!S.done[s.key],moved:isMoved,carried:isCarried});
         // Von dir hierher verschobene (oder liegen gebliebene) Themen belegen den Tag zusätzlich: Was an diesem Tag ohnehin geplant war, bleibt (der Tag wird voller)
-        if(isCarried){ /* zählt weder gegen den Tagesaufwand noch in den Rest: der übrige Plan bleibt unverändert */ }
-        else if(isMoved && !p.resv[s.key]) movedW += s.w; else used += s.w;
+        const ex = S.done[s.key] ? (S.extra||{})[s.key] : null;                          // abgehakt: war es ein zusätzliches Thema?
+        if(isCarried || ex==='c'){ /* zählt weder gegen den Tagesaufwand noch in den Rest: der übrige Plan bleibt unverändert */ }
+        else if((isMoved || ex==='m') && !p.resv[s.key]) movedW += s.w; else used += s.w;
         if(!p.resv[s.key]) rest[id] -= s.w;
       }
       if(i<0) continue;                                     // Tag der großen Wiederholungen: nur sie
@@ -724,18 +762,53 @@ function overviewHtml(info){
       <div class="stat"><b>${info.pendingMin}</b><span class="small muted">${info.pendingMin===1?'Thema':'Themen'} noch offen</span></div></div>
       <div class="bar"><div style="width:${pct}%"></div></div></div>`;
 }
-function examsHtml(){
+/* Große Prüfungsübersicht (Kalender-Seite): oben der Gesamtstand, darunter für jedes Fach die Themen-Tabelle mit allen Kästchen (Lernen + Wiederholungen) */
+function examsHtml(plan){
   const today = todayIso(), exams = S.subjects.filter(s=>s.examDate).sort((a,b)=>a.examDate.localeCompare(b.examDate));
   if(!exams.length) return '';
-  return `<div class="card"><h2 style="margin-bottom:4px">Deine Prüfungen</h2><p class="small muted" style="margin:0 0 12px">Tippe auf ein Fach für den Überblick über alle Themen und Wiederholungen.</p>${exams.map(s=>{
-    const dl = diffDays(today,s.examDate), p = subProgress(s);
-    return `<div class="exrow" style="--c:${hue(s.id)}" onclick="openOverview('${s.id}')" role="button" tabindex="0"><div class="row" style="justify-content:space-between"><b>${esc(s.name)} ›</b>
-      <span class="small muted">${fmt(s.examDate,{weekday:'short',day:'numeric',month:'short'})} · ${dl>0?`noch ${dl} ${dl===1?'Tag':'Tage'}`:dl===0?'heute':'vorbei'}</span></div>
-      <div class="bar" style="margin-top:6px"><div style="width:${p}%;background:${hue(s.id)}"></div></div>
-      <div class="small muted" style="margin-top:2px">${p}% geschafft</div></div>`;
-  }).join('')}</div>`;
-}
+  const info = plan.info, mood = learnMood(plan);
+  const all = allSessions(), doneN = all.filter(s=>S.done[s.key]).length, pct = all.length ? Math.round(doneN/all.length*100) : 0;
+  const upcoming = exams.filter(s=>diffDays(today,s.examDate)>=0), next = upcoming[0];
+  const dayWord = n => n===0 ? 'heute' : n===1 ? 'morgen' : `in ${n} Tagen`;
+  const R = 38, C = 2*Math.PI*R, ring = `<svg class="ovring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="${R}" class="rbg"/><circle cx="50" cy="50" r="${R}" class="rfg" stroke-dasharray="${(C*pct/100).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/><text x="50" y="56" text-anchor="middle">${pct}%</text></svg>`;
+  const behindTxt = mood.backlog ? `${mood.backlog} ${mood.backlog===1?'Thema':'Themen'} im Rückstand` : mood.ahead ? `${mood.ahead} ${mood.ahead===1?'Thema':'Themen'} voraus` : 'Im Plan';
+  const tiles = `<div class="ovtiles">
+      <div class="ovtile ovring-tile">${ring}<div><b>Gesamt</b><span class="small muted">${doneN} von ${all.length} Aufgaben erledigt</span></div></div>
+      <div class="ovtile"><span class="small muted">Nächste Prüfung</span><b>${next?esc(next.name):'–'}</b><span class="small muted">${next?`${fmt(next.examDate,{weekday:'long',day:'numeric',month:'long'})} · ${dayWord(diffDays(today,next.examDate))}`:'keine offen'}</span></div>
+      <div class="ovtile"><span class="small muted">Stand</span><b class="${mood.backlog?'bad':'good'}">${behindTxt}</b><span class="small muted">${info.pendingMin} ${info.pendingMin===1?'Aufgabe':'Aufgaben'} noch offen</span></div></div>`;
 
+  // Aufgabe → {Tag, erledigt}
+  const where = {}; for(const [d,ts] of Object.entries(plan.days)) for(const t of ts) where[t.key] = {d, done:t.done};
+  const short = d => fmt(d,{day:'numeric',month:'numeric'}).replace(/\s/g,'');
+  const blocks = exams.map(sub=>{
+    const ss = subjectSessions(sub), topics = S.topics.filter(t=>t.subjectId===sub.id), rounds = sub.repeats+1, bigs = ss.filter(s=>s.big);
+    const cell = (t,r) => {
+      const sess = ss.filter(s=>s.topicId===t.id && s.round===r);
+      if(!sess.length) return '<span class="muted">–</span>';
+      const inf = sess.map(s=>where[s.key]).filter(Boolean), nd = inf.filter(i=>i.done).length;
+      if(nd===sess.length) return `<span class="ck on">✓</span><div class="small muted">${short(inf.map(i=>i.d).sort().pop())}</div>`;
+      const nx = inf.filter(i=>!i.done).map(i=>i.d).sort()[0];
+      return `<span class="ck ${nd?'half':''}">${nd?'½':''}</span>${nx?`<div class="small muted">${short(nx)}</div>`:''}`;
+    };
+    const bigCell = s => { const i = where[s.key]; if(!i) return '<span class="muted">–</span>';
+      return i.done ? `<span class="ck on">✓</span><div class="small muted">${short(i.d)}</div>` : `<span class="ck"></span><div class="small muted">${short(i.d)}</div>`; };
+    const nDone = ss.filter(s=>S.done[s.key]).length, p = ss.length ? Math.round(nDone/ss.length*100) : 0, dl = diffDays(today,sub.examDate);
+    const back = ss.filter(s=>!S.done[s.key] && (S.firstPlanned||{})[s.key] && S.firstPlanned[s.key] < today).length;
+    const chip = dl<0 ? '<span class="ovchip">vorbei</span>' : p===100 ? '<span class="ovchip good">alles geschafft 🎉</span>' : back ? `<span class="ovchip bad">${back} im Rückstand</span>` : '<span class="ovchip good">im Plan</span>';
+    return `<div class="ovblock" style="--c:${hue(sub.id)}">
+      <div class="row" style="justify-content:space-between;align-items:flex-start;gap:6px;cursor:pointer" onclick="openOverview('${sub.id}')" role="button" tabindex="0">
+        <div><b class="ovname">${esc(sub.name)}</b><div class="small muted">${fmt(sub.examDate,{weekday:'short',day:'numeric',month:'long'})} · ${dl>0?`noch ${dl} ${dl===1?'Tag':'Tage'}`:dl===0?'heute':'vorbei'}</div></div>${chip}</div>
+      <div class="ovpct"><b>${p}%</b><span class="small muted">${nDone} von ${ss.length} Durchgängen</span></div>
+      <div class="bar"><div style="width:${p}%;background:${hue(sub.id)}"></div></div>
+      ${topics.length ? `<div style="overflow-x:auto;margin-top:8px"><table class="ov"><thead><tr><th>THEMA</th>${Array.from({length:rounds},(_,r)=>`<th title="${r===0?'Lernen':'Wiederholung '+r}">${r===0?'L':'W'+(rounds>2?r:'')}</th>`).join('')}</tr></thead>
+        <tbody>${topics.map(t=>`<tr><td>${esc(t.name)}</td>${Array.from({length:rounds},(_,r)=>`<td class="c">${cell(t,r)}</td>`).join('')}</tr>`).join('')}
+          ${bigs.map(s=>`<tr class="bigrow"><td><b>${esc(s.name)}</b><div class="small muted">alle Themen</div></td><td class="c" colspan="${rounds}">${bigCell(s)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted small">Noch keine Themen in diesem Fach.</p>'}
+    </div>`;
+  }).join('');
+
+  return `<div class="card"><h2 style="margin-bottom:4px">Deine Prüfungen im Überblick</h2><p class="small muted" style="margin:0 0 12px">Jedes Kästchen ist ein Durchgang: L = Lernen, W = Wiederholung. Das Datum darunter zeigt, wann er dran ist oder war.</p>
+    ${tiles}<div class="ovboard">${blocks}</div></div>`;
+}
 function warnHtml(info){
   let h = '';
   const bad = S.subjects.filter(s=>info.subjects[s.id] && info.subjects[s.id].status==='noroom');
@@ -765,7 +838,7 @@ function viewCal(plan){
   return `<div class="row" style="justify-content:space-between;margin-bottom:8px"><h1 style="margin:0">Kalender</h1></div>
     ${warnHtml(plan.info)}${overviewHtml(plan.info)}
     <div class="card"><div class="cal-head"><button class="btn" onclick="moveMonth(-1)">‹</button><b>${title}</b><button class="btn" onclick="moveMonth(1)">›</button></div>
-    <div class="cal">${cells}</div></div>${dayDetail(plan)}${examsHtml()}`;
+    <div class="cal">${cells}</div></div>${dayDetail(plan)}${examsHtml(plan)}`;
 }
 
 function dayDetail(plan){
@@ -871,7 +944,14 @@ function replan(){
 }
 /* Abhaken: die Aufgabe bleibt an dem Tag stehen, an dem sie geplant war (auch im Voraus erledigt) */
 function toggleDone(key,day){
-  if(S.done[key]) delete S.done[key]; else { S.done[key]=day||todayIso(); delete S.moves[key]; celebrate = key; if(S.firstPlanned) delete S.firstPlanned[key]; }
+  if(S.done[key]){ delete S.done[key]; delete S.extra[key]; }
+  else {
+    // Merken, ob das Thema ein verschobenes oder liegen gebliebenes war: es belegt den Tag dann weiter nur zusätzlich,
+    // sonst würde das Abhaken die anderen Themen dieses Tages verdrängen
+    const t = (computePlan().days[day||todayIso()]||[]).find(x=>x.key===key);
+    if(t && t.carried) S.extra[key] = 'c'; else if(t && t.moved) S.extra[key] = 'm';
+    S.done[key]=day||todayIso(); celebrate = key; if(S.firstPlanned) delete S.firstPlanned[key];
+  }
   save(true); render();
 }
 
