@@ -263,15 +263,6 @@ main{padding-top:calc(20px + env(safe-area-inset-top,0px))}
 .ovring .rbg{fill:none;stroke:var(--free);stroke-width:10}
 .ovring .rfg{fill:none;stroke:var(--accent);stroke-width:10;stroke-linecap:round;transition:stroke-dasharray .5s}
 .ovring text{font-family:var(--head);font-size:24px;fill:var(--text)}
-.tl{margin:0 40px 6px;padding:38px 0 40px}
-.tltrack{position:relative;height:8px;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--ok));border:1px solid rgba(74,52,32,.3)}
-.tlnow{position:absolute;left:0;top:50%;width:16px;height:16px;transform:translate(-50%,-50%);border-radius:50%;background:var(--card);border:3px solid var(--accent);font-size:0}
-.tlnow::after{content:'Heute';position:absolute;top:22px;left:50%;transform:translateX(-50%);font-size:.72rem;color:var(--muted)}
-.tlpin{position:absolute;top:50%;width:0}
-.tlpin i{position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:var(--c);border:2px solid var(--card);box-shadow:0 1px 3px rgba(0,0,0,.4)}
-.tlpin span{position:absolute;left:0;transform:translateX(-50%);white-space:nowrap;text-align:center;font-weight:700;font-size:.85rem;display:flex;flex-direction:column;line-height:1.2}
-.tlpin span small{font-weight:400;color:var(--muted);font-size:.72rem}
-.tlpin.up span{bottom:14px}.tlpin.dn span{top:14px}
 .ovboard{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;align-items:start}
 .ovblock{padding:14px;border-radius:18px;border:1px solid rgba(74,52,32,.2);border-top:6px solid var(--c);background:color-mix(in srgb,var(--c) 6%,var(--card));box-shadow:0 2px 6px rgba(60,40,20,.1);min-width:0}
 .ovblock .ov{margin-top:2px}
@@ -828,7 +819,7 @@ function bigOverviewInner(plan){
   }).join('');
 
   return `<h2 style="margin-bottom:4px">Deine Prüfungen im Überblick</h2><p class="small muted" style="margin:0 0 12px">Jedes Kästchen ist ein Durchgang: L = Lernen, W = Wiederholung. Das Datum darunter zeigt, wann er dran ist oder war.</p>
-    ${tiles}<div class="ovboard">${blocks}</div>`;
+    <div class="ovboard">${blocks}</div>`;
 }
 function warnHtml(info){
   let h = '';
