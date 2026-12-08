@@ -330,7 +330,7 @@ main{padding-top:calc(20px + env(safe-area-inset-top,0px))}
 <script>
 /* ---------- Zustand ---------- */
 const KEY = 'lernmehr-v1';
-const fresh = () => ({ subjects:[], topics:[], freeDays:[], done:{}, moves:{}, firstPlanned:{}, extra:{}, dayLimit:0, subjectsPerDay:2, unit:'tasks' });
+const fresh = () => ({ subjects:[], topics:[], freeDays:[], done:{}, moves:{}, firstPlanned:{}, extra:{}, keep:{}, dayLimit:0, subjectsPerDay:2, unit:'tasks' });
 /* Gespeicherte Daten laden: „unit“ bewusst nicht vorbelegen, damit alte Zeit-Daten umgerechnet werden */
 const withDefaults = d => { const b = fresh(); delete b.unit; return Object.assign(b, d); };
 /* Deutlich unterscheidbare Fachfarben (funktionieren in hell und dunkel) */
@@ -351,7 +351,7 @@ function getSubject(name){
 }
 /* Alte Daten (ein Prüfungsdatum für alles, Fach als Vorsatz im Themennamen) in Fächer umwandeln */
 function migrate(s){
-  s.subjects ||= []; s.topics ||= []; s.freeDays ||= []; s.done ||= {}; s.moves ||= {}; s.firstPlanned ||= {}; s.extra ||= {}; s.dayLimit = +s.dayLimit || 0;
+  s.subjects ||= []; s.topics ||= []; s.freeDays ||= []; s.done ||= {}; s.moves ||= {}; s.firstPlanned ||= {}; s.extra ||= {}; s.keep ||= {}; s.dayLimit = +s.dayLimit || 0;
   if(s.subjectsPerDay === undefined) s.subjectsPerDay = 2;
   const legacy = s.topics.some(t=>!t.subjectId);
   if(legacy){
@@ -481,21 +481,23 @@ function computePlan(){
   // Tag für Tag automatisch verteilen: jedes Fach gleichmäßig (bzw. steigend) auf seine verfügbaren Tage
   const out = {}, q = {}, rest = {};
   const pins = {}, away = {};                           // vom Nutzer verschobene Themen: fester Tag / entlasteter Tag
-  const carried = new Set(), fpAll = S.firstPlanned || {};
+  const carried = new Set(), extraKeys = new Set(), fpAll = S.firstPlanned || {};   // extraKeys: von dir verschobene / liegen gebliebene Themen
   for(const p of plans){
     const id = p.sub.id; q[id] = []; pins[id] = {}; away[id] = {};
     for(const s of p.pending){
       const mv = S.moves[s.key], dd = S.done[s.key], fpd = fpAll[s.key];
       if(dd && p.avail.includes(dd)){                                      // erledigt: bleibt an seinem Tag
-        (pins[id][dd] ||= []).push(s);
+        (pins[id][dd] ||= []).push(s); if((S.extra||{})[s.key]) extraKeys.add(s.key);
         if(mv) for(const f of mv.from) away[id][f] = (away[id][f]||0) + s.w;   // eine verschobene Aufgabe entlastet ihren alten Tag auch nach dem Abhaken
+      } else if(!mv && (S.keep||{})[s.key] && p.avail.includes(S.keep[s.key])){
+        (pins[id][S.keep[s.key]] ||= []).push(s);                          // Häkchen entfernt: bleibt an seinem Tag
       } else if(mv && p.avail.includes(mv.to)){
-        (pins[id][mv.to] ||= []).push(s);
+        (pins[id][mv.to] ||= []).push(s); extraKeys.add(s.key);
         for(const f of mv.from) away[id][f] = (away[id][f]||0) + s.w;   // am alten Tag nicht wieder auffüllen
       } else if(p.resv[s.key]) (pins[id][p.resv[s.key]] ||= []).push(s);   // große Wiederholung: fester Platz am Ende
       else if(!dd && fpd && fpd < today && p.avail.length){
         // Nicht am geplanten Tag geschafft: das Thema rückt nur auf den nächsten Tag (also heute), der übrige Plan bleibt wie er war
-        (pins[id][p.avail[0]] ||= []).push(s); carried.add(s.key);
+        (pins[id][p.avail[0]] ||= []).push(s); carried.add(s.key); extraKeys.add(s.key);
       }
       else q[id].push(s);
     }
@@ -504,19 +506,23 @@ function computePlan(){
   for(const d of dayList){
     const active = plans.filter(p=>p.avail.includes(d)).sort((a,b)=>a.sub.examDate.localeCompare(b.sub.examDate));
     // Nicht jedes Fach jeden Tag: nur die dringendsten (plus verschobene und Fächer am letzten Lerntag) kommen dran
-    const withWork = active.filter(p=>(q[p.sub.id].length && p.reg.includes(d)) || (pins[p.sub.id][d]||[]).length);
+    // Verschobene oder liegen gebliebene Themen lösen keine weiteren Themen ihres Fachs an diesem Tag aus: nur sie selbst kommen dazu
+    const regPins = p => (pins[p.sub.id][d]||[]).filter(s=>!extraKeys.has(s.key));
+    const withWork = active.filter(p=>(q[p.sub.id].length && p.reg.includes(d)) || regPins(p).length);
     const perDay = +S.subjectsPerDay || 0, selecting = perDay>0 && withWork.length>perDay;
     const isLast = p => p.reg.indexOf(d) === p.reg.length-1;
     const urg = p => rest[p.sub.id] / Math.max(1, p.reg.length-p.reg.indexOf(d));       // offene Themen pro verbleibendem Tag
     let chosen = withWork;
     if(selecting){
-      const forced = withWork.filter(p=>(pins[p.sub.id][d]||[]).length || isLast(p));
+      const forced = withWork.filter(p=>regPins(p).length || isLast(p));
       const others = withWork.filter(p=>!forced.includes(p)).sort((a,b)=>urg(b)-urg(a) || a.sub.examDate.localeCompare(b.sub.examDate));
       chosen = [...forced, ...others.slice(0,Math.max(0,perDay-forced.length))]
         .sort((a,b)=>a.sub.examDate.localeCompare(b.sub.examDate));
     }
     const share = perDay>0 ? Math.min(1, perDay/Math.max(1,withWork.length)) : 1;
-    for(const p of chosen){
+    const natural = new Set(chosen);
+    const todo = [...chosen, ...active.filter(p=>!natural.has(p) && (pins[p.sub.id][d]||[]).length)].sort((a,b)=>a.sub.examDate.localeCompare(b.sub.examDate));
+    for(const p of todo){
       const id = p.sub.id, n = p.reg.length, i = p.reg.indexOf(d), last = i===n-1;
       let used = 0, movedW = 0;
       for(const s of (pins[id][d]||[])){
@@ -528,7 +534,7 @@ function computePlan(){
         else if((isMoved || ex==='m') && !p.resv[s.key]) movedW += s.w; else used += s.w;
         if(!p.resv[s.key]) rest[id] -= s.w;
       }
-      if(i<0) continue;                                     // Tag der großen Wiederholungen: nur sie
+      if(i<0 || !natural.has(p)) continue;                  // Tag der großen Wiederholungen oder Fach nur mit verschobenem Thema: nur die festen Themen
       const w = j => 1 + p.k*(n>1 ? j/(n-1) : 0);          // Gewicht steigt Richtung Prüfung
       let sumW = 0; for(let j=i;j<n;j++) sumW += w(j);
       let target = Math.round((rest[id]+movedW)*w(i)/(sumW*share));      // verschobene Themen zählen hier nicht gegen den Tagesaufwand
@@ -956,8 +962,16 @@ function replan(){
 }
 /* Abhaken: die Aufgabe bleibt an dem Tag stehen, an dem sie geplant war (auch im Voraus erledigt) */
 function toggleDone(key,day){
-  if(S.done[key]){ delete S.done[key]; delete S.extra[key]; }
-  else {
+  if(S.done[key]){
+    // Häkchen wieder weg: das Thema bleibt an dem Tag stehen, an dem es abgehakt war (sonst rutscht es eventuell von „Heute“ weg)
+    const dd = S.done[key], ex = S.extra[key], today = todayIso();
+    delete S.done[key]; delete S.extra[key];
+    if(dd >= today){
+      if(ex==='c') S.firstPlanned[key] = addDays(today,-1);      // war liegen geblieben: bleibt es auch
+      else if(ex!=='m') S.keep[key] = dd;                         // (verschobene Themen behalten ihre Verschiebung)
+    }
+  } else {
+    delete S.keep[key];
     // Merken, ob das Thema ein verschobenes oder liegen gebliebenes war: es belegt den Tag dann weiter nur zusätzlich,
     // sonst würde das Abhaken die anderen Themen dieses Tages verdrängen
     const t = (computePlan().days[day||todayIso()]||[]).find(x=>x.key===key);
@@ -1226,7 +1240,7 @@ function moveTaskTo(key,from,to,ask=true){
   const cntTo = (computePlan().days[to]||[]).filter(t=>!t.done && t.key!==key).length + 1;
   const warn = cntTo >= DAY_WARN ? `Achtung: An diesem Tag wären dann ${cntTo} Themen. Das ist viel.` : '';
   if(ask && !confirm(`„${s.name}“ (${sub.name}) von ${f(from)} auf ${f(to)} verschieben?${warn?`\n\n${warn}`:''}\n\nDer restliche Plan passt sich an.`)) return render();
-  const prev = S.moves[key];
+  const prev = S.moves[key]; delete S.keep[key];
   S.moves[key] = { to, from:[...(prev?prev.from:[]), from].filter(x=>x!==to) }; S.firstPlanned[key] = to; save(true); render();
   if(!ask && warn) toast(`${f(to)}: ${cntTo} Themen an diesem Tag – das ist viel`);
 }
