@@ -762,8 +762,29 @@ function overviewHtml(info){
       <div class="stat"><b>${info.pendingMin}</b><span class="small muted">${info.pendingMin===1?'Thema':'Themen'} noch offen</span></div></div>
       <div class="bar"><div style="width:${pct}%"></div></div></div>`;
 }
-/* Große Prüfungsübersicht (Kalender-Seite): oben der Gesamtstand, darunter für jedes Fach die Themen-Tabelle mit allen Kästchen (Lernen + Wiederholungen) */
-function examsHtml(plan){
+/* Prüfungen (Kalender-Seite): je Fach eine Zeile mit Fortschritt; „Große Übersicht“ öffnet alle Fächer mit allen Kästchen auf einmal */
+let bigOv = false;
+function openBigOv(){ bigOv = true; renderModal(); }
+function closeBigOv(){ bigOv = false; renderModal(); }
+function examsHtml(){
+  const today = todayIso(), exams = S.subjects.filter(s=>s.examDate).sort((a,b)=>a.examDate.localeCompare(b.examDate));
+  if(!exams.length) return '';
+  return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center;margin-bottom:4px"><h2 style="margin:0">Deine Prüfungen</h2><button class="btn" onclick="openBigOv()">Große Übersicht ⤢</button></div><p class="small muted" style="margin:0 0 12px">Tippe auf ein Fach für den Überblick über alle Themen und Wiederholungen.</p>${exams.map(s=>{
+    const dl = diffDays(today,s.examDate), p = subProgress(s);
+    return `<div class="exrow" style="--c:${hue(s.id)}" onclick="openOverview('${s.id}')" role="button" tabindex="0"><div class="row" style="justify-content:space-between"><b>${esc(s.name)} ›</b>
+      <span class="small muted">${fmt(s.examDate,{weekday:'short',day:'numeric',month:'short'})} · ${dl>0?`noch ${dl} ${dl===1?'Tag':'Tage'}`:dl===0?'heute':'vorbei'}</span></div>
+      <div class="bar" style="margin-top:6px"><div style="width:${p}%;background:${hue(s.id)}"></div></div>
+      <div class="small muted" style="margin-top:2px">${p}% geschafft</div></div>`;
+  }).join('')}</div>`;
+}
+/* Fenster „Große Übersicht“ */
+function bigOverviewModalHtml(){
+  const plan = computePlan(), inner = bigOverviewInner(plan);
+  if(!inner){ bigOv = false; return ''; }
+  return `<div class="modal-bg" onclick="if(event.target===this)closeBigOv()"><div class="modal" style="max-width:1100px">
+    <div class="row" style="justify-content:flex-end;margin-bottom:4px"><button class="btn" onclick="closeBigOv()" aria-label="Schließen">✕</button></div>${inner}</div></div>`;
+}
+function bigOverviewInner(plan){
   const today = todayIso(), exams = S.subjects.filter(s=>s.examDate).sort((a,b)=>a.examDate.localeCompare(b.examDate));
   if(!exams.length) return '';
   const info = plan.info, mood = learnMood(plan);
@@ -806,8 +827,8 @@ function examsHtml(plan){
     </div>`;
   }).join('');
 
-  return `<div class="card"><h2 style="margin-bottom:4px">Deine Prüfungen im Überblick</h2><p class="small muted" style="margin:0 0 12px">Jedes Kästchen ist ein Durchgang: L = Lernen, W = Wiederholung. Das Datum darunter zeigt, wann er dran ist oder war.</p>
-    ${tiles}<div class="ovboard">${blocks}</div></div>`;
+  return `<h2 style="margin-bottom:4px">Deine Prüfungen im Überblick</h2><p class="small muted" style="margin:0 0 12px">Jedes Kästchen ist ein Durchgang: L = Lernen, W = Wiederholung. Das Datum darunter zeigt, wann er dran ist oder war.</p>
+    ${tiles}<div class="ovboard">${blocks}</div>`;
 }
 function warnHtml(info){
   let h = '';
@@ -838,7 +859,7 @@ function viewCal(plan){
   return `<div class="row" style="justify-content:space-between;margin-bottom:8px"><h1 style="margin:0">Kalender</h1></div>
     ${warnHtml(plan.info)}${overviewHtml(plan.info)}
     <div class="card"><div class="cal-head"><button class="btn" onclick="moveMonth(-1)">‹</button><b>${title}</b><button class="btn" onclick="moveMonth(1)">›</button></div>
-    <div class="cal">${cells}</div></div>${dayDetail(plan)}${examsHtml(plan)}`;
+    <div class="cal">${cells}</div></div>${dayDetail(plan)}${examsHtml()}`;
 }
 
 function dayDetail(plan){
@@ -1105,7 +1126,7 @@ function pickMonth(n){ picker.month = new Date(picker.month.getFullYear(), picke
 function pickDay(d){ picker.to = d; renderModal(); }
 function closePicker(){ picker = null; renderModal(); }
 function confirmPick(){ const {key,from,to} = picker; picker = null; renderModal(); moveTaskTo(key,from,to,false); }
-function renderModal(){ const el = document.getElementById('modal'); if(el) el.innerHTML = dp ? datePickHtml() : gs ? gifSearchHtml() : wiz ? wizardHtml() : picker ? pickerHtml() : overview ? overviewModalHtml() : ''; }
+function renderModal(){ const el = document.getElementById('modal'); if(el) el.innerHTML = dp ? datePickHtml() : gs ? gifSearchHtml() : wiz ? wizardHtml() : picker ? pickerHtml() : overview ? overviewModalHtml() : bigOv ? bigOverviewModalHtml() : ''; }
 
 /* ---------- Eigene Datumsauswahl (Prüfungsdatum, „Lernen ab“) ----------
    Das Datumsfeld des Browsers bestätigt auf manchen Geräten sofort nach dem ersten Tipp und schließt sich.
