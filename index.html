@@ -385,11 +385,16 @@ function load(){
 /* S.firstPlanned merkt sich pro Thema, für welchen Tag es zuerst eingeplant war – daraus erkennt der Bär einen Rückstand.
    Ändert sich der Plan (Einstellungen, lernfreie Tage …), beginnt das Merken neu; Abhaken, Verschieben und Neu planen behalten es (keepLate). */
 function save(keepLate){
-  if(keepLate!==true) S.firstPlanned = {};
+  if(keepLate!==true){ S.firstPlanned = {}; S.planDirty = true; }      // Plan wurde verändert (Einstellungen, Themen …): der Button „Plan aktualisieren“ wird hervorgehoben
   try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
 }
 function notePlanned(plan){
   const fp = S.firstPlanned ||= {}; let changed = false;
+  // Heutiger Plan wird beim ersten Öffnen des Tages gemerkt: Änderungen wirken auch heute, aber Themen von heute verschwinden nicht plötzlich
+  const today = todayIso();
+  if(ready() && (!S.todayFrozen || S.todayFrozen.d !== today)){
+    S.todayFrozen = { d:today, keys:(plan.days[today]||[]).filter(t=>!t.moved && !t.carried).map(t=>t.key) }; changed = true;
+  }
   for(const [d,ts] of Object.entries(plan.days)) for(const t of ts){ if(!t.done && !fp[t.key]){ fp[t.key] = d; changed = true; } }
   if(changed){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
 }
@@ -487,6 +492,7 @@ function computePlan(){
   // Tag für Tag automatisch verteilen: jedes Fach gleichmäßig (bzw. steigend) auf seine verfügbaren Tage
   const out = {}, q = {}, rest = {};
   const pins = {}, away = {};                           // vom Nutzer verschobene Themen: fester Tag / entlasteter Tag
+  const frozen = (S.todayFrozen && S.todayFrozen.d===today) ? new Set(S.todayFrozen.keys) : new Set();   // was heute beim ersten Öffnen geplant war
   const carried = new Set(), extraKeys = new Set(), fpAll = S.firstPlanned || {};   // extraKeys: von dir verschobene / liegen gebliebene Themen
   for(const p of plans){
     const id = p.sub.id; q[id] = []; pins[id] = {}; away[id] = {};
@@ -505,6 +511,7 @@ function computePlan(){
         // Nicht am geplanten Tag geschafft: das Thema rückt nur auf den nächsten Tag (also heute), der übrige Plan bleibt wie er war
         (pins[id][p.avail[0]] ||= []).push(s); carried.add(s.key); extraKeys.add(s.key);
       }
+      else if(frozen.has(s.key) && p.avail.includes(today)) (pins[id][today] ||= []).push(s);       // war für heute geplant: bleibt heute
       else q[id].push(s);
     }
     rest[id] = p.pending.filter(s=>!p.resv[s.key]).reduce((a,s)=>a+s.w,0);          // Aufwand, nicht Anzahl
@@ -870,7 +877,8 @@ function viewCal(plan){
       ${tasks.length&&!free?`<span class="muted m">${tasks.filter(t=>t.done).length}/${tasks.length}</span>`:''}</button>`;
   }
   const title = calMonth.toLocaleDateString('de-DE',{month:'long',year:'numeric'});
-  return `<div class="row" style="justify-content:space-between;margin-bottom:8px"><h1 style="margin:0">Kalender</h1></div>
+  return `<div class="row" style="justify-content:space-between;margin-bottom:8px"><h1 style="margin:0">Kalender</h1>
+      <button class="btn ${S.planDirty?'primary':''}" onclick="refreshPlan()" title="Den ganzen Plan mit den aktuellen Einstellungen neu berechnen (Erledigtes und Verschiebungen bleiben)">↻ Aktualisieren${S.planDirty?' •':''}</button></div>
     ${warnHtml(plan.info)}${overviewHtml(plan.info)}
     <div class="card"><div class="cal-head"><button class="btn" onclick="moveMonth(-1)">‹</button><b>${title}</b><button class="btn" onclick="moveMonth(1)">›</button></div>
     <div class="cal">${cells}</div></div>${dayDetail(plan)}${examsHtml()}`;
@@ -976,6 +984,15 @@ function replan(){
   save(true); render();
   const done = allSessions().filter(s=>S.done[s.key]).length, moved = Object.keys(S.moves).length;
   toast(`Plan neu berechnet · ${done} erledigt${done===1?'es Thema bleibt':'e Themen bleiben'} abgehakt${moved?`, ${moved} verschoben${moved===1?'es bleibt':'e bleiben'} an ihrem Tag`:''}`);
+}
+/* Plan aktualisieren: der ganze Plan (auch heute) wird mit den aktuellen Themen und Einstellungen neu berechnet.
+   Erledigtes bleibt abgehakt, von dir verschobene Themen bleiben an ihrem Tag; nur Verschiebungen, die nicht mehr möglich sind, werden aufgeräumt. */
+function refreshPlan(){
+  const today = todayIso(), keys = new Set(allSessions().map(s=>s.key));
+  for(const [k,m] of Object.entries(S.moves)) if(!keys.has(k) || S.done[k] || m.to<today) delete S.moves[k];
+  S.todayFrozen = null; S.keep = {}; S.planDirty = false;
+  save(true); render();
+  toast('Plan aktualisiert – alle Änderungen gelten jetzt auch für heute');
 }
 /* Abhaken: die Aufgabe bleibt an dem Tag stehen, an dem sie geplant war (auch im Voraus erledigt) */
 function toggleDone(key,day){
