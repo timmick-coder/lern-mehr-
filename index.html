@@ -800,7 +800,7 @@ function overviewHtml(info){
 /* Prüfungen (Kalender-Seite): je Fach eine Zeile mit Fortschritt; „Große Übersicht“ öffnet alle Fächer mit allen Kästchen auf einmal */
 let bigOv = false;
 function openBigOv(){ bigOv = true; renderModal(); }
-function closeBigOv(){ ovFinish(); bigOv = false; renderModal(); }
+function closeBigOv(){ if(!ovFinish()) return; bigOv = false; renderModal(); }
 function examsHtml(){
   const today = todayIso(), exams = S.subjects.filter(s=>s.examDate).sort((a,b)=>a.examDate.localeCompare(b.examDate));
   if(!exams.length) return '';
@@ -1225,7 +1225,7 @@ function wizPickStart(){ openDatePick('Lernen ab', wiz.startDate, {min:todayIso(
 /* Überblick pro Fach: welches Thema wie oft gelernt/wiederholt wurde (wie die Lernplan-PDFs) */
 let overview = null;
 function openOverview(id){ overview = id; renderModal(); }
-function closeOverview(){ ovFinish(); overview = null; renderModal(); }
+function closeOverview(){ if(!ovFinish()) return; overview = null; renderModal(); }
 
 /* In den Übersichten: Kästchen antippen = abhaken / enthaken. Beim Schließen fragt die App nach, ob das Absicht war; „Abbrechen“ macht alles rückgängig. */
 let ovSnap = null;
@@ -1239,18 +1239,23 @@ function ovToggle(key){
   toggleDone(key, day || todayIso(), true);
   if(box()) box().scrollTop = st;
 }
+/* Gibt true zurück, wenn das Fenster geschlossen werden darf; bei „Abbrechen“ wird alles zurückgesetzt und false zurückgegeben (Übersicht bleibt offen) */
 function ovFinish(){
-  if(!ovSnap) return;
+  if(!ovSnap) return true;
   const snap = JSON.parse(ovSnap); ovSnap = null;
   const ch = allSessions().filter(s=>!!snap.done[s.key] !== !!S.done[s.key]);
-  if(!ch.length) return;
+  if(!ch.length) return true;
   const on = ch.filter(s=>S.done[s.key]), off = ch.filter(s=>!S.done[s.key]);
   const lst = a => a.slice(0,6).map(s=>`• ${s.name} (${(subOf(s.subjectId)||{}).name||''}, ${s.round===99?'Große Wdh.':s.round===0?'Lernen':'Wdh. '+s.round})`).join('\n') + (a.length>6?`\n… und ${a.length-6} weitere`:'');
   const msg = `${on.length?`Abgehakt: ${on.length}\n${lst(on)}\n\n`:''}${off.length?`Wieder enthakt: ${off.length}\n${lst(off)}\n\n`:''}Hast du das bewusst gemacht?\n„OK“ = so lassen, „Abbrechen“ = alles rückgängig machen.`;
   if(!confirm(msg)){
+    const box = document.querySelector('#modal .modal'), st = box ? box.scrollTop : 0;
     S.done = snap.done; S.extra = snap.extra; S.keep = snap.keep; S.moves = snap.moves; S.firstPlanned = snap.firstPlanned; S.todayFrozen = snap.todayFrozen; S.settled = snap.settled; S.planDirty = snap.planDirty;
     save(true); render();
+    const box2 = document.querySelector('#modal .modal'); if(box2) box2.scrollTop = st;
+    return false;                                       // zurück auf die Übersicht des Fachs
   }
+  return true;
 }
 function overviewModalHtml(){
   const sub = subOf(overview); if(!sub){ overview = null; return ''; }
