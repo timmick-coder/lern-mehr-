@@ -265,6 +265,11 @@ main{padding-top:calc(20px + env(safe-area-inset-top,0px))}
 .ovring text{font-family:var(--head);font-size:24px;fill:var(--text)}
 .ovboard{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;align-items:start}
 .ovblock{padding:14px;border-radius:18px;border:1px solid rgba(74,52,32,.2);border-top:6px solid var(--c);background:color-mix(in srgb,var(--c) 6%,var(--card));box-shadow:0 2px 6px rgba(60,40,20,.1);min-width:0}
+.exopts{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.exopt{display:flex;flex-direction:column;gap:2px;text-align:left;font:inherit;color:var(--text);padding:12px 14px;border-radius:16px;border:1px solid rgba(74,52,32,.28);background:var(--bg);cursor:pointer}
+.exopt b{font-family:var(--head);font-weight:400;font-size:1.25rem}
+.exopt.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--card))}
+.exopt:active{transform:scale(.99)}
 .ckb{display:inline-block;padding:5px 9px;margin:-5px -9px;border-radius:10px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .ckb:active{background:rgba(120,90,40,.18)}
 .ovblock .ov{margin-top:2px}
@@ -961,8 +966,8 @@ function viewSettings(){
       <select onchange="setGifMode(this.value)"><option value="each" ${gifCfg.mode==='each'?'selected':''}>Bei jedem abgehakten Thema</option><option value="end" ${gifCfg.mode==='end'?'selected':''}>Nur wenn alles für heute geschafft ist</option></select></label></div>
 
   <div class="card"><h2>Sichern &amp; übertragen</h2>
-    <p class="small muted">Exportiere deinen Plan als Datei, um ihn zu sichern oder auf ein anderes Gerät oder einen anderen Browser zu übertragen.</p>
-    <div class="row"><button class="btn primary" onclick="exportData()">Exportieren</button>
+    <p class="small muted">Exportiere deinen Plan als Datei, um ihn zu sichern oder auf ein anderes Gerät oder einen anderen Browser zu übertragen. Beim Exportieren wählst du, was mit in die Datei soll.</p>
+    <div class="row"><button class="btn primary" onclick="openExport()">Exportieren</button>
     <button class="btn" onclick="document.getElementById('imp').click()">Importieren</button>
     <input type="file" id="imp" accept=".json,application/json" hidden onchange="importData(this.files[0])"></div>
     <div style="margin-top:14px"><button class="btn danger" onclick="resetAll()">Alles zurücksetzen</button></div></div>`;
@@ -1171,7 +1176,7 @@ function pickMonth(n){ picker.month = new Date(picker.month.getFullYear(), picke
 function pickDay(d){ picker.to = d; renderModal(); }
 function closePicker(){ picker = null; renderModal(); }
 function confirmPick(){ const {key,from,to} = picker; picker = null; renderModal(); moveTaskTo(key,from,to,false); }
-function renderModal(){ const el = document.getElementById('modal'); if(el) el.innerHTML = dp ? datePickHtml() : gs ? gifSearchHtml() : wiz ? wizardHtml() : picker ? pickerHtml() : overview ? overviewModalHtml() : bigOv ? bigOverviewModalHtml() : ''; }
+function renderModal(){ const el = document.getElementById('modal'); if(el) el.innerHTML = dp ? datePickHtml() : gs ? gifSearchHtml() : wiz ? wizardHtml() : picker ? pickerHtml() : overview ? overviewModalHtml() : bigOv ? bigOverviewModalHtml() : expOpen ? exportModalHtml() : ''; }
 
 /* ---------- Eigene Datumsauswahl (Prüfungsdatum, „Lernen ab“) ----------
    Das Datumsfeld des Browsers bestätigt auf manchen Geräten sofort nach dem ersten Tipp und schließt sich.
@@ -1418,10 +1423,38 @@ function addTopics(sub, items){   // items: [{name,min}]
   openSubj.add(sub.id);
 }
 
-function exportData(){
-  const blob = new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
+/* Auswahl beim Exportieren (Fenster nach Tipp auf „Exportieren“) */
+let expOpen = false;
+function openExport(){ expOpen = true; renderModal(); }
+function closeExport(){ expOpen = false; renderModal(); }
+function pickExport(mode){ expOpen = false; renderModal(); exportData(mode); }
+function exportModalHtml(){
+  const opt = (mode,title,txt,primary) => `<button class="exopt${primary?' on':''}" onclick="pickExport('${mode}')"><b>${title}</b><span class="small muted">${txt}</span></button>`;
+  return `<div class="modal-bg" onclick="if(event.target===this)closeExport()"><div class="modal" style="max-width:440px">
+    <div class="row" style="justify-content:space-between;align-items:flex-start;margin-bottom:6px"><div><h2 style="margin:0">Was exportieren?</h2>
+      <p class="small muted" style="margin:2px 0 0">Wähle, was mit in die Datei soll.</p></div>
+      <button class="btn" onclick="closeExport()" aria-label="Schließen">✕</button></div>
+    <div class="exopts">
+      ${opt('all','Mit Fortschritt','Alles wie jetzt: abgehakte Themen, Verschiebungen, lernfreie Tage, Prüfungsdaten.',true)}
+      ${opt('plan','Ohne Fortschritt','Fächer, Themen, Prüfungsdaten und Einstellungen, aber nichts abgehakt.')}
+      ${opt('topics','Nur Themen','Nur Fächer und ihre Themenlisten, ohne Datum und Fortschritt.')}
+    </div></div></div>`;
+}
+/* Export: 'all' = mit Fortschritt, 'plan' = ohne Fortschritt (nichts abgehakt), 'topics' = nur Fächer und Themen */
+function exportData(mode='all'){
+  let out = JSON.parse(JSON.stringify(S)), name = 'lernplan';
+  if(mode==='plan' || mode==='topics'){
+    out.done = {}; out.moves = {}; out.firstPlanned = {}; out.extra = {}; out.keep = {}; out.settled = {}; out.todayFrozen = null; out.planDirty = false;
+    name = 'lernplan-ohne-fortschritt';
+  }
+  if(mode==='topics'){
+    out.freeDays = [];
+    out.subjects = out.subjects.map(s=>({ ...s, examDate:'', startDate:'' }));
+    name = 'lernplan-themen';
+  }
+  const blob = new Blob([JSON.stringify(out,null,2)],{type:'application/json'});
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = `lernplan-${todayIso()}.json`;
+  a.href = URL.createObjectURL(blob); a.download = `${name}-${todayIso()}.json`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
